@@ -129,10 +129,12 @@ impl SSHFP {
         let fingerprint = HEX.decode(
             tokens
                 .next()
-                .filter(|fp| !fp.is_empty())
                 .ok_or_else(|| missing_field::<ParseError>("fingerprint"))?
                 .as_bytes(),
         )?;
+        if fingerprint.is_empty() {
+            return Err(missing_field("fingerprint"));
+        }
         if tokens.next().is_some() {
             return Err(ParseError::from("too many fields for SSHFP"));
         }
@@ -287,7 +289,7 @@ impl<'r> RecordDataDecodable<'r> for SSHFP {
     fn read_data(decoder: &mut BinDecoder<'r>) -> Result<Self, DecodeError> {
         let algorithm = decoder.read_u8()?.unverified().into();
         let fingerprint_type = decoder.read_u8()?.unverified().into();
-        let fingerprint = decoder.read_vec_to_end().unverified();
+        let fingerprint = decoder.read_nonempty_vec_to_end()?;
         Ok(SSHFP::new(algorithm, fingerprint_type, fingerprint))
     }
 }
@@ -389,8 +391,8 @@ mod tests {
     #[test]
     fn test_encode_decode_sshfp() {
         test_encode_decode(
-            SSHFP::new(Algorithm::RSA, FingerprintType::SHA256, vec![]),
-            &[1, 2],
+            SSHFP::new(Algorithm::RSA, FingerprintType::SHA256, vec![0]),
+            &[1, 2, 0],
         );
         test_encode_decode(
             SSHFP::new(

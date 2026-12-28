@@ -66,6 +66,7 @@ impl OPENPGPKEY {
     ) -> Result<Self, ParseError> {
         let encoded_public_key = tokens
             .next()
+            .filter(|key| !key.is_empty())
             .ok_or_else(|| ParseError::from("OPENPGPKEY public key field is missing"))?;
         let public_key = data_encoding::BASE64.decode(encoded_public_key.as_bytes())?;
         if tokens.next().is_some() {
@@ -83,8 +84,7 @@ impl BinEncodable for OPENPGPKEY {
 
 impl<'r> RecordDataDecodable<'r> for OPENPGPKEY {
     fn read_data(decoder: &mut BinDecoder<'r>) -> Result<Self, DecodeError> {
-        let public_key =
-            decoder.read_vec_to_end().unverified(/*we do not enforce a specific format*/);
+        let public_key = decoder.read_nonempty_vec_to_end()?;
         Ok(Self::new(public_key))
     }
 }

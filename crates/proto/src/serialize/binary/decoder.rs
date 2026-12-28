@@ -133,6 +133,13 @@ impl<'a> BinDecoder<'a> {
         Restrict::new(vec)
     }
 
+    /// Read the remaining bytes of a required, non-empty field.
+    pub(crate) fn read_nonempty_vec_to_end(&mut self) -> Result<Vec<u8>, DecodeError> {
+        self.read_vec_to_end()
+            .verify_unwrap(|data| !data.is_empty())
+            .map_err(|_| DecodeError::InsufficientBytes)
+    }
+
     /// Reads a slice out of the buffer, without allocating
     ///
     /// # Arguments

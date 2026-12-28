@@ -1357,6 +1357,52 @@ mod tests {
     use crate::rr::rdata::{MX, SOA, SRV, TXT};
     use crate::serialize::binary::bin_tests::test_emit_data_set;
 
+    #[test]
+    fn required_rdata_fields() {
+        let cases: &[(RecordType, &[u8])] = &[
+            (RecordType::SSHFP, &[1, 2]),
+            (RecordType::OPENPGPKEY, &[]),
+            (RecordType::TLSA, &[3, 1, 1]),
+            (RecordType::SMIMEA, &[3, 1, 1]),
+            #[cfg(feature = "__dnssec")]
+            (RecordType::DS, &[0, 1, 8, 2]),
+        ];
+        for &(rr_type, header) in cases {
+            assert!(
+                matches!(
+                    RData::read(BinDecoder::new(header), rr_type),
+                    Err(DecodeError::InsufficientBytes)
+                ),
+                "{rr_type}"
+            );
+
+            // A zero octet is distinct from an absent field.
+            let mut wire = header.to_vec();
+            wire.push(0);
+            let data = RData::read(BinDecoder::new(&wire), rr_type).unwrap();
+            assert_eq!(
+                RData::try_from_str(rr_type, &data.to_string()).unwrap(),
+                data
+            );
+        }
+    }
+
+    #[test]
+    fn empty_fields_in_zone_data() {
+        for (rr_type, text) in [
+            (RecordType::SSHFP, "1 2 \" \""),
+            (RecordType::OPENPGPKEY, "\"\""),
+            (RecordType::TLSA, "3 1 1"),
+            (RecordType::SMIMEA, "3 1 1"),
+            #[cfg(feature = "__dnssec")]
+            (RecordType::DS, "1 8 2"),
+            #[cfg(feature = "__dnssec")]
+            (RecordType::DS, "1 8 2 F"),
+        ] {
+            assert!(RData::try_from_str(rr_type, text).is_err(), "{rr_type}");
+        }
+    }
+
     fn get_data() -> Vec<(RData, Vec<u8>)> {
         vec![
             (

@@ -179,17 +179,7 @@ impl DS {
         if digest_str.is_empty() {
             return Err(ParseError::from("digest not present"));
         }
-        let mut digest = Vec::with_capacity(digest_str.len() / 2);
-        let mut s = digest_str.as_str();
-        while s.len() >= 2 {
-            if !s.is_char_boundary(2) {
-                return Err(ParseError::from("digest contains non hexadecimal text"));
-            }
-            let (byte_str, rest) = s.split_at(2);
-            s = rest;
-            let byte = u8::from_str_radix(byte_str, 16)?;
-            digest.push(byte);
-        }
+        let digest = data_encoding::HEXUPPER_PERMISSIVE.decode(digest_str.as_bytes())?;
         Ok(Self::new(tag, algorithm, digest_type, digest))
     }
 
@@ -292,8 +282,7 @@ impl<'r> RecordDataDecodable<'r> for DS {
         let digest_type =
             DigestType::from(decoder.read_u8()?.unverified(/*DigestType is verified as safe*/));
 
-        let digest =
-            decoder.read_vec_to_end().unverified(/*the byte array will fail in usage if invalid*/);
+        let digest = decoder.read_nonempty_vec_to_end()?;
 
         Ok(Self::new(key_tag, algorithm, digest_type, digest))
     }
@@ -539,7 +528,7 @@ mod tests {
     #[allow(deprecated)]
     fn test_parsing() {
         assert_eq!(
-            DS::from_tokens("60485 5 1 2BB183AF5F22588179A53B0A 98631FAD1A292118".split(' '))
+            DS::from_tokens("60485 5 1 2bb183af5f22588179a53b0a 98631FAD1A292118".split(' '))
                 .unwrap(),
             DS::new(
                 60485,

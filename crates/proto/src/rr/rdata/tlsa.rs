@@ -460,8 +460,7 @@ impl RecordDataDecodable<'_> for TLSA {
         let selector = decoder.read_u8()?.unverified(/*Selector is verified*/).into();
         let matching = decoder.read_u8()?.unverified(/*Matching is verified*/).into();
 
-        // the remaining data is for the cert
-        let cert_data = decoder.read_vec_to_end().unverified(/*will fail in usage if invalid*/);
+        let cert_data = decoder.read_nonempty_vec_to_end()?;
 
         Ok(Self {
             cert_usage,
